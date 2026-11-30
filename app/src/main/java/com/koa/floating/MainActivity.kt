@@ -26,12 +26,12 @@ class MainActivity : Activity() {
             setPadding(32, 40, 32, 40)
         }
         val title = TextView(this).apply {
-            text = "🌸 Koa Floating Companion"
+            text = "💜 Koa Floating Companion"
             textSize = 24f
             gravity = Gravity.CENTER
         }
         val info = TextView(this).apply {
-            text = "Mascot kecil untuk membuka aplikasi ChatGPT dengan cepat.\n\nAktifkan izin tampil di atas aplikasi lain, lalu mulai Koa."
+            text = "Maskot slime Koa yang menempel di area kamera depan dan membuka ChatGPT.\n\nAktifkan izin tampil di atas aplikasi lain, lalu mulai Koa."
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
@@ -43,7 +43,7 @@ class MainActivity : Activity() {
         layout.addView(title)
         layout.addView(info)
         button("1. Izinkan tampil di atas aplikasi") { requestOverlayPermission() }
-        button("2. Mulai Koa 🌸") { startKoa() }
+        button("2. Mulai Koa 💜") { startKoa() }
         button("Hentikan Koa") { stopService(Intent(this, MascotOverlayService::class.java)); toast("Koa dihentikan") }
         button("Buka ChatGPT") { openChatGPT() }
         setContentView(layout)
