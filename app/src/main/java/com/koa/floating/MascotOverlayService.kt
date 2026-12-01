@@ -302,7 +302,7 @@ private class KoaSlimeView(
         body.shader = null
 
         rim.color = 0x99FFFFFF.toInt()
-        canvas.drawRoundRect(rect, corner, corner, rim)
+        canvas.drawPath(silhouette, rim)
 
         // Soft glossy reflection and a subtle inner glow create a translucent jelly finish.
         shine.shader = LinearGradient(
@@ -386,12 +386,13 @@ private class KoaSlimeView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                updateGaze(event.x, event.y)
                 when (val gesture = gestureClassifier.onMove(event.rawX, event.rawY)) {
                     is Gesture.Drag -> {
                         interactionState.onPress(false)
                         onDrag(gesture.deltaX, gesture.deltaY)
                     }
-                    else -> updateGaze(event.x, event.y)
+                    else -> Unit
                 }
                 invalidate()
                 return true
