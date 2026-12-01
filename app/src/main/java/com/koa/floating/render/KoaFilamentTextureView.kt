@@ -60,6 +60,7 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             viewer.loadModelGlb(buffer)
             check(viewer.asset != null) { "Koa GLB could not be loaded" }
             viewer.transformToUnitCube()
+            viewer.cameraFocalLength = 20f
             onModelStateChanged(true)
             postFrame()
         } catch (error: Exception) {
