@@ -265,6 +265,8 @@ private class KoaSlimeView(
     private var releaseAnimator: ValueAnimator? = null
     private var gazeX = 0f
     private var gazeY = 0f
+    private var touchDownAtMs = 0L
+    private var emotionCycleIndex = 0
     private var widthDp = 72
     private var filamentReady = false
     private lateinit var filamentView: KoaFilamentTextureView
@@ -460,7 +462,8 @@ private class KoaSlimeView(
                 releaseAnimator?.cancel()
                 releaseBounce = 0f
                 pressed = true
-                animationPlayer.play("touch_poke", SystemClock.uptimeMillis())
+                touchDownAtMs = SystemClock.uptimeMillis()
+                animationPlayer.play("touch_poke", touchDownAtMs)
                 interactionState.onPress(true)
                 updateGaze(event.x, event.y)
                 invalidate()
@@ -486,21 +489,31 @@ private class KoaSlimeView(
                 animateRelease()
                 interactionState.onPress(false)
                 val gesture = gestureClassifier.onUp(event.rawX, event.rawY)
-                if (gesture == Gesture.Tap) {
+                val now = SystemClock.uptimeMillis()
+                val heldLongEnough = now - touchDownAtMs >= 650L
+                if (gesture == Gesture.Tap && heldLongEnough && interactionState.mode == KoaMode.SPHERE_IDLE) {
+                    val emotions = listOf(
+                        "emotion_love", "emotion_shy", "emotion_playful",
+                        "emotion_surprised", "emotion_happy"
+                    )
+                    animationPlayer.play(emotions[emotionCycleIndex % emotions.size], now)
+                    emotionCycleIndex++
+                } else if (gesture == Gesture.Tap) {
                     when (interactionState.mode) {
                         KoaMode.SPHERE_IDLE -> animateExpanded(true)
                         KoaMode.MENU_OPEN -> {
                             val action = hitMenuAction(event.x, event.y)
                             animateExpanded(false)
                             if (action != null) {
-                                animationPlayer.play(animationForAction(action), SystemClock.uptimeMillis())
+                                animationPlayer.play(animationForAction(action), now)
                                 onAction(action)
                             }
                         }
                         else -> Unit
                     }
+                } else {
+                    animationPlayer.play("body_recover", now)
                 }
-                if (gesture != Gesture.Tap) animationPlayer.play("body_recover", SystemClock.uptimeMillis())
                 performClick()
                 invalidate()
                 return true
