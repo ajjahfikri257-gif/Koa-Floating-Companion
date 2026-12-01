@@ -236,6 +236,8 @@ private class KoaSlimeView(
     private var phase = 0f
     private var expandedFraction = 0f
     private var pressed = false
+    private var releaseBounce = 0f
+    private var releaseAnimator: ValueAnimator? = null
     private var gazeX = 0f
     private var gazeY = 0f
     private var widthDp = 72
@@ -273,8 +275,8 @@ private class KoaSlimeView(
         val bottom = top + bodyHeight
         val corner = 32f * density
         val rect = RectF(left, top, right, bottom)
-        val squashY = if (pressed) 0.91f else 1f + sin(phase.toDouble() * 2).toFloat() * 0.018f
-        val stretchX = if (pressed) 1.045f else 1f
+        val squashY = if (pressed) 0.91f else 1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f
+        val stretchX = if (pressed) 1.045f else 1f + releaseBounce * 0.04f
 
         canvas.save()
         canvas.scale(stretchX, squashY, w / 2f, (top + bottom) / 2f)
@@ -379,6 +381,8 @@ private class KoaSlimeView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 gestureClassifier.onDown(event.rawX, event.rawY)
+                releaseAnimator?.cancel()
+                releaseBounce = 0f
                 pressed = true
                 interactionState.onPress(true)
                 updateGaze(event.x, event.y)
@@ -399,6 +403,7 @@ private class KoaSlimeView(
             }
             MotionEvent.ACTION_UP -> {
                 pressed = false
+                animateRelease()
                 interactionState.onPress(false)
                 val gesture = gestureClassifier.onUp(event.rawX, event.rawY)
                 if (gesture == Gesture.Tap) {
@@ -418,6 +423,7 @@ private class KoaSlimeView(
             }
             MotionEvent.ACTION_CANCEL -> {
                 pressed = false
+                animateRelease()
                 gestureClassifier.onUp(event.rawX, event.rawY)
                 interactionState.onPress(false)
                 invalidate()
@@ -479,9 +485,23 @@ private class KoaSlimeView(
         }
     }
 
+    private fun animateRelease() {
+        releaseAnimator?.cancel()
+        releaseAnimator = ValueAnimator.ofFloat(1f, -0.16f, 0.08f, 0f).apply {
+            duration = 560L
+            interpolator = DecelerateInterpolator(1.2f)
+            addUpdateListener {
+                releaseBounce = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
     fun stopAnimations() {
         idleAnimator.cancel()
         morphAnimator?.cancel()
+        releaseAnimator?.cancel()
     }
 
     private fun lerp(start: Float, end: Float, amount: Float): Float =
