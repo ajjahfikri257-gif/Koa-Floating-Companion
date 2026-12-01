@@ -22,6 +22,8 @@ class KoaFilamentTextureView @JvmOverloads constructor(
 
     private var modelViewer: ModelViewer? = null
     private var framePosted = false
+    private var morphEntityInstance: Int = 0
+    private var morphTargetNames: Array<String> = emptyArray()
 
     init {
         isOpaque = false
@@ -39,6 +41,8 @@ class KoaFilamentTextureView @JvmOverloads constructor(
         // ModelViewer registers its own detach listener and destroys all Filament
         // resources after this view leaves the window.
         modelViewer = null
+        morphEntityInstance = 0
+        morphTargetNames = emptyArray()
         onModelStateChanged(false)
         super.onDetachedFromWindow()
     }
@@ -61,6 +65,18 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             check(viewer.asset != null) { "Koa GLB could not be loaded" }
             viewer.transformToUnitCube()
             viewer.cameraFocalLength = 20f
+            val asset = viewer.asset
+            if (asset != null) {
+                for (entity in asset.entities) {
+                    val names = asset.getMorphTargetNames(entity)
+                    val instance = viewer.engine.renderableManager.getInstance(entity)
+                    if (names.isNotEmpty() && instance != 0) {
+                        morphEntityInstance = instance
+                        morphTargetNames = names
+                        break
+                    }
+                }
+            }
             onModelStateChanged(true)
             postFrame()
         } catch (error: Exception) {
@@ -72,6 +88,18 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             stopFrames()
             onModelStateChanged(false)
         }
+    }
+
+    fun setDeformation(press: Float, menu: Float, wobble: Float, idlePulse: Float) {
+        val viewer = modelViewer ?: return
+        val instance = morphEntityInstance
+        if (instance == 0 || morphTargetNames.isEmpty()) return
+        val weightsByName = com.koa.floating.KoaMorphWeights.from(press, menu, wobble, idlePulse)
+        val weights = FloatArray(morphTargetNames.size)
+        morphTargetNames.forEachIndexed { index, name ->
+            weights[index] = weightsByName[name] ?: 0f
+        }
+        viewer.engine.renderableManager.setMorphWeights(instance, weights)
     }
 
     override fun doFrame(frameTimeNanos: Long) {
