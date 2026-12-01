@@ -263,6 +263,7 @@ private class KoaSlimeView(
     private var widthDp = 72
     private var filamentReady = false
     private lateinit var filamentView: KoaFilamentTextureView
+    private lateinit var menuLayer: View
     private val menuWidthDp = minOf(420f, resources.displayMetrics.widthPixels / density - 16f).coerceAtLeast(280f)
     private var morphAnimator: ValueAnimator? = null
 
@@ -284,6 +285,25 @@ private class KoaSlimeView(
         filamentView.translationY = 6f * density
         addView(
             filamentView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        menuLayer = object : View(context) {
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                if (expandedFraction > 0.35f) {
+                    val top = 19f * density + sin(phase.toDouble()).toFloat() * 1.1f * density
+                    drawMenu(canvas, width.toFloat(), top, expandedFraction)
+                }
+            }
+        }.apply {
+            isClickable = false
+            isFocusable = false
+        }
+        addView(
+            menuLayer,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -368,7 +388,7 @@ private class KoaSlimeView(
             canvas.restore()
         }
 
-        if (f > 0.35f) drawMenu(canvas, w, top, f)
+        menuLayer.invalidate()
 
         if (filamentReady) {
             val pressProgress = if (pressed) 1f else 0f
