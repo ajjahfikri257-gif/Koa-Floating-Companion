@@ -7,7 +7,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.bluetooth.BluetoothAdapter
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -37,6 +38,7 @@ class MascotOverlayService : Service() {
     private var mascot: KoaSlimeView? = null
     private var params: WindowManager.LayoutParams? = null
     private val channelId = "koa_companion"
+    private var flashlightEnabled = false
 
     override fun onCreate() {
         super.onCreate()
@@ -136,8 +138,28 @@ class MascotOverlayService : Service() {
             }
             KoaSlimeView.MenuAction.BRIGHTNESS ->
                 launchSystemScreen(Intent(Settings.ACTION_DISPLAY_SETTINGS))
-            KoaSlimeView.MenuAction.FLASHLIGHT ->
-                launchSystemScreen(Intent(Settings.ACTION_SETTINGS))
+            KoaSlimeView.MenuAction.FLASHLIGHT -> toggleFlashlight()
+        }
+    }
+
+    private fun toggleFlashlight() {
+        val cameraManager = getSystemService(CameraManager::class.java)
+        val cameraId = runCatching {
+            cameraManager.cameraIdList.firstOrNull { id ->
+                cameraManager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        }.getOrNull()
+        if (cameraId == null) {
+            launchSystemScreen(Intent(Settings.ACTION_SETTINGS))
+            return
+        }
+        runCatching {
+            flashlightEnabled = !flashlightEnabled
+            cameraManager.setTorchMode(cameraId, flashlightEnabled)
+        }.onFailure {
+            flashlightEnabled = false
+            launchSystemScreen(Intent(Settings.ACTION_SETTINGS))
         }
     }
 
