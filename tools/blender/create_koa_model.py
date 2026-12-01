@@ -80,7 +80,6 @@ body.name = "Koa_Jelly_Body"
 for poly in body.data.polygons:
     poly.use_smooth = True
 body.data.materials.append(body_mat)
-body.data.shape_keys_clear()
 basis = body.shape_key_add(name="Basis")
 
 def shape(name, fn):
