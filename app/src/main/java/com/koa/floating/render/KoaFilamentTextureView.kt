@@ -24,6 +24,8 @@ class KoaFilamentTextureView @JvmOverloads constructor(
     private var framePosted = false
     private var morphEntityInstance: Int = 0
     private var morphTargetNames: Array<String> = emptyArray()
+    private data class TrackedPupil(val instance: Int, val baseTransform: FloatArray)
+    private var trackedPupils: List<TrackedPupil> = emptyList()
 
     init {
         isOpaque = false
@@ -43,6 +45,7 @@ class KoaFilamentTextureView @JvmOverloads constructor(
         modelViewer = null
         morphEntityInstance = 0
         morphTargetNames = emptyArray()
+        trackedPupils = emptyList()
         onModelStateChanged(false)
         super.onDetachedFromWindow()
     }
@@ -73,7 +76,17 @@ class KoaFilamentTextureView @JvmOverloads constructor(
                     if (names.isNotEmpty() && instance != 0) {
                         morphEntityInstance = instance
                         morphTargetNames = names
-                        break
+                    }
+                    val nodeName = asset.getName(entity).orEmpty()
+                    if (nodeName.contains("Pupil") || nodeName.contains("Glint")) {
+                        val transformManager = viewer.engine.transformManager
+                        val transformInstance = transformManager.getInstance(entity)
+                        if (transformInstance != 0) {
+                            trackedPupils = trackedPupils + TrackedPupil(
+                                transformInstance,
+                                transformManager.getTransform(transformInstance, FloatArray(16))
+                            )
+                        }
                     }
                 }
             }
@@ -87,6 +100,19 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             Log.e(TAG, "Filament native library is unavailable", error)
             stopFrames()
             onModelStateChanged(false)
+        }
+    }
+
+    fun setGaze(x: Float, y: Float) {
+        val viewer = modelViewer ?: return
+        val transformManager = viewer.engine.transformManager
+        val horizontal = x.coerceIn(-1f, 1f) * 0.045f
+        val vertical = y.coerceIn(-1f, 1f) * -0.045f
+        trackedPupils.forEach { pupil ->
+            val transform = pupil.baseTransform.copyOf()
+            transform[12] += horizontal
+            transform[14] += vertical
+            runCatching { transformManager.setTransform(pupil.instance, transform) }
         }
     }
 
