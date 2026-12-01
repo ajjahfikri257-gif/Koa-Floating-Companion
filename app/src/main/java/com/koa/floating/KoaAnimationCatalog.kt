@@ -80,8 +80,7 @@ object KoaAnimationCatalog {
         names.forEach { (category, ids) ->
             ids.forEach { id ->
                 val index = globalIndex++
-                val loop = category == KoaAnimationCategory.IDLE ||
-                    (category == KoaAnimationCategory.GAZE && id == "gaze_follow_finger")
+                val loop = category == KoaAnimationCategory.GAZE && id == "gaze_follow_finger"
                 val duration = when (category) {
                     KoaAnimationCategory.IDLE -> 1_500L + (index % 5) * 180L
                     KoaAnimationCategory.EMOTION -> 850L + (index % 4) * 140L
