@@ -96,6 +96,16 @@ class MascotOverlayService : Service() {
             context = this,
             onWidthChanged = { width ->
                 overlayParams.width = dp(width)
+                val position = KoaOverlayBounds.clamp(
+                    x = overlayParams.x,
+                    y = overlayParams.y,
+                    screenWidthPx = resources.displayMetrics.widthPixels,
+                    screenHeightPx = resources.displayMetrics.heightPixels,
+                    overlayWidthPx = overlayParams.width,
+                    overlayHeightPx = overlayParams.height
+                )
+                overlayParams.x = position.x
+                overlayParams.y = position.y
                 mascot?.let { current ->
                     if (current.isAttachedToWindow) windowManager.updateViewLayout(current, overlayParams)
                 }
