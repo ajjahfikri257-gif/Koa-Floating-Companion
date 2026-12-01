@@ -34,7 +34,7 @@ Replace the interim Canvas illustration with one real-time 3D Koa character rend
 - The base mesh must be spherical at rest, with sufficient topology for smooth deformation.
 - Required initial morph targets: PressSquash, JumpStretch, WideStretch, WobbleLeft, WobbleRight, and Recover.
 - Required face controls: blink, gaze left/right/up/down, pupil tracking, happy, surprised, sad, and annoyed.
-- Initial model delivery prioritizes the core idle/touch/menu states. Approximately 100 reusable clips are a later content milestone, not a blocker for the first real 3D APK.
+- The initial model includes a 100-clip procedural animation catalog across idle, emotion, body motion, touch, gaze, and effect groups. Clips reuse the seven body morph targets and independent face transforms; they do not require separate character models.
 - The model must stay lightweight: low polygon count, compressed textures where practical, and no unnecessary high-resolution maps.
 
 ## Renderer lifecycle
