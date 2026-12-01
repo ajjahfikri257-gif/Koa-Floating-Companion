@@ -31,8 +31,8 @@ object KoaMorphWeights {
             "PressSquash" to press * 0.45f,
             "JumpStretch" to motion.coerceAtLeast(0f) * 0.3f,
             "WideStretch" to menu,
-            "WobbleLeft" to (-motion).coerceAtLeast(0f) * 1.4f,
-            "WobbleRight" to motion.coerceAtLeast(0f) * 1.4f,
+            "WobbleLeft" to ((-motion).coerceAtLeast(0f) * 1.4f).coerceIn(0f, 1f),
+            "WobbleRight" to (motion.coerceAtLeast(0f) * 1.4f).coerceIn(0f, 1f),
             "Recover" to kotlin.math.abs(motion) * 0.5f,
             "IdlePulse" to idle * 0.5f
         )
