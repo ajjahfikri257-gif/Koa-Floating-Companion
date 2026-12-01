@@ -108,7 +108,7 @@ class KoaFilamentTextureView @JvmOverloads constructor(
                             trackedPupils = trackedPupils + TrackedPupil(transformInstance, baseTransform)
                         }
                         val kind = when {
-                            nodeName.startsWith("Koa_Eye_") -> "eye"
+                            nodeName.startsWith("Koa_Eye_") || nodeName.startsWith("Koa_Pupil_") || nodeName.startsWith("Koa_Glint_") -> "eye"
                             nodeName == "Koa_Smile" -> "mouth"
                             nodeName == "Koa_Brow_L" -> "brow_left"
                             nodeName == "Koa_Brow_R" -> "brow_right"
