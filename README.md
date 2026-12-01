@@ -23,6 +23,8 @@ Package: `com.koa.floating`
 
 ## 3D jelly renderer milestone
 
+Build toolchain: AGP 9.1.1, Gradle 9.3.1, Kotlin 2.4.21, compileSdk 37, targetSdk 35, minSdk 26.
+
 The floating overlay now has a Filament-backed GLB renderer path. GitHub Actions installs Blender and generates the single Koa GLB asset from tools/blender/create_koa_model.py before packaging the APK.
 
 - One round blue-violet jelly model with large eyes and facial details.
