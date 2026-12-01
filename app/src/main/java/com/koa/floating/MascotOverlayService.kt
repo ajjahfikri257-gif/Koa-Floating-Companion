@@ -74,7 +74,7 @@ class MascotOverlayService : Service() {
     private fun showMascot() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val overlayParams = WindowManager.LayoutParams(
-            dp(72), dp(92),
+            dp(72), dp(96),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -372,8 +372,8 @@ private class KoaSlimeView(
 
         if (filamentReady) {
             val transform = KoaRenderTransform.from(if (pressed) 1f else 0f, f)
-            filamentView.scaleX = transform.scaleX
-            filamentView.scaleY = transform.scaleY
+            filamentView.scaleX = transform.scaleX * (1f + sin(phase.toDouble()).toFloat() * 0.012f + releaseBounce * 0.04f)
+            filamentView.scaleY = transform.scaleY * (1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f)
         }
     }
 
@@ -474,6 +474,10 @@ private class KoaSlimeView(
     private fun updateGaze(x: Float, y: Float) {
         gazeX = ((x - width / 2f) / (width / 2f)).coerceIn(-1f, 1f)
         gazeY = ((y - height / 2f) / (height / 2f)).coerceIn(-1f, 1f)
+        if (filamentReady) {
+            filamentView.rotationY = gazeX * 4f
+            filamentView.rotationX = -gazeY * 4f
+        }
     }
 
     private fun hitMenuAction(x: Float, y: Float): MenuAction? {
