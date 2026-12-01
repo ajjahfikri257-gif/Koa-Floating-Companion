@@ -26,6 +26,6 @@ class KoaMorphWeightsTest {
         assertEquals(0.45f, weights["PressSquash"]!!, 0.0001f)
         assertEquals(0f, weights["WideStretch"]!!, 0.0001f)
         assertEquals(1f, weights["WobbleLeft"]!!, 0.0001f)
-        assertEquals(0f, weights["IdlePulse"]!!, 0.0001f)
+        assertEquals(0.5f, weights["IdlePulse"]!!, 0.0001f)
     }
 }
