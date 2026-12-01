@@ -27,7 +27,7 @@ class KoaRenderTransformTest {
 
     @Test
     fun allInputsAreClamped() {
-        val transform = KoaRenderTransform.from(4f, -2f, 2f)
+        val transform = KoaRenderTransform.from(4f, -2f)
         assertEquals(1.045f, transform.scaleX, 0.0001f)
         assertEquals(0.91f, transform.scaleY, 0.0001f)
     }
