@@ -497,10 +497,7 @@ private class KoaSlimeView(
     private fun updateGaze(x: Float, y: Float) {
         gazeX = ((x - width / 2f) / (width / 2f)).coerceIn(-1f, 1f)
         gazeY = ((y - height / 2f) / (height / 2f)).coerceIn(-1f, 1f)
-        if (filamentReady) {
-            filamentView.rotationY = gazeX * 4f
-            filamentView.rotationX = -gazeY * 4f
-        }
+        if (filamentReady) filamentView.setGaze(gazeX, gazeY)
     }
 
     private fun hitMenuAction(x: Float, y: Float): MenuAction? {
