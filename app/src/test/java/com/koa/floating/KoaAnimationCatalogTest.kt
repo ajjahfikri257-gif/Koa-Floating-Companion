@@ -36,7 +36,7 @@ class KoaAnimationCatalogTest {
     @Test
     fun loopingIdleClipDoesNotFinish() {
         val player = KoaAnimationPlayer()
-        assertTrue(player.play("idle_breathe", 5_000L))
+        assertTrue(player.play("gaze_follow_finger", 5_000L))
         assertFalse(player.isFinished(50_000L))
     }
 }
