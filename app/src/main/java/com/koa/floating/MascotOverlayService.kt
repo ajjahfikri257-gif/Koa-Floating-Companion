@@ -21,6 +21,7 @@ import android.graphics.Shader
 import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.Gravity
@@ -32,6 +33,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import com.koa.floating.render.KoaFilamentTextureView
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -227,6 +229,9 @@ private class KoaSlimeView(
     private val density = resources.displayMetrics.density
     private val gestureClassifier = KoaGestureClassifier(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
     private val interactionState = KoaInteractionState()
+    private val idleAnimationClips = KoaAnimationCatalog.clips.filter { it.category == KoaAnimationCategory.IDLE }
+    private val animationPlayer = KoaAnimationPlayer()
+    private var idleAnimationIndex = 0
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -311,6 +316,7 @@ private class KoaSlimeView(
         )
         isClickable = true
         contentDescription = "Koa, slime jelly biru ungu. Ketuk untuk membuka menu."
+        animationPlayer.play(idleAnimationClips.first().id, SystemClock.uptimeMillis())
         idleAnimator.start()
     }
 
@@ -320,7 +326,21 @@ private class KoaSlimeView(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        val now = SystemClock.uptimeMillis()
+        if (animationPlayer.isFinished(now)) {
+            idleAnimationIndex = (idleAnimationIndex + 1) % idleAnimationClips.size
+            animationPlayer.play(idleAnimationClips[idleAnimationIndex].id, now)
+        }
+        val pose = animationPlayer.sample(now)
         val f = expandedFraction
+        val pressProgress = if (pressed) 1f else pose.press
+        val wobble = (releaseBounce + pose.wobble).coerceIn(-1f, 1f)
+        val idlePulse = max(
+            (sin(phase.toDouble() * 2).toFloat() + 1f) * 0.5f,
+            pose.idlePulse
+        )
+        val eyeGazeX = (gazeX + pose.gazeX).coerceIn(-1f, 1f)
+        val eyeGazeY = (gazeY + pose.gazeY).coerceIn(-1f, 1f)
         val top = 19f * density + sin(phase.toDouble()).toFloat() * 1.1f * density
         if (!filamentReady) {
             // Canvas fallback remains available if the device cannot initialize Filament.
@@ -331,8 +351,8 @@ private class KoaSlimeView(
             val bottom = top + bodyHeight
             val corner = 32f * density
             val rect = RectF(left, top, right, bottom)
-            val squashY = if (pressed) 0.91f else 1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f
-            val stretchX = if (pressed) 1.045f else 1f + releaseBounce * 0.04f
+            val squashY = (1f - 0.09f * pressProgress) * (1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f)
+            val stretchX = 1f + 0.045f * pressProgress + releaseBounce * 0.04f
 
             canvas.save()
             canvas.scale(stretchX, squashY, w / 2f, (top + bottom) / 2f)
@@ -367,13 +387,13 @@ private class KoaSlimeView(
                 val faceCenter = lerp(w / 2f, left + 43f * density, f)
                 val eyeY = top + 39f * density
                 val eyeGap = lerp(11f * density, 10f * density, f)
-                val eyeRadius = lerp(8.2f * density, 7.5f * density, f)
+                val eyeRadius = lerp(8.2f * density, 7.5f * density, f) * (1f - pose.blink * 0.9f)
                 for (direction in listOf(-1f, 1f)) {
                     val ex = faceCenter + direction * eyeGap
                     canvas.drawCircle(ex, eyeY, eyeRadius, eyeWhite)
                     canvas.drawCircle(
-                        ex + gazeX * 2.1f * density,
-                        eyeY + gazeY * 1.8f * density,
+                        ex + eyeGazeX * 2.1f * density,
+                        eyeY + eyeGazeY * 1.8f * density,
                         eyeRadius * 0.48f,
                         pupil
                     )
@@ -381,7 +401,7 @@ private class KoaSlimeView(
                 }
                 val smile = Path().apply {
                     moveTo(faceCenter - 4.5f * density, eyeY + 10f * density)
-                    quadTo(faceCenter, eyeY + 15f * density, faceCenter + 4.5f * density, eyeY + 10f * density)
+                    quadTo(faceCenter, eyeY + (15f + pose.mouthOpen * 5f) * density, faceCenter + 4.5f * density, eyeY + 10f * density)
                 }
                 canvas.drawPath(smile, mouth)
             }
@@ -391,9 +411,9 @@ private class KoaSlimeView(
         menuLayer.invalidate()
 
         if (filamentReady) {
-            val pressProgress = if (pressed) 1f else 0f
-            val idlePulse = ((sin(phase.toDouble() * 2).toFloat() + 1f) * 0.5f)
-            filamentView.setDeformation(pressProgress, f, releaseBounce, idlePulse)
+            filamentView.setDeformation(pressProgress, f, wobble, idlePulse)
+            filamentView.setGaze(eyeGazeX, eyeGazeY)
+            filamentView.setExpression(pose.blink, pose.mouthOpen, pose.browTilt)
             val transform = KoaRenderTransform.from(pressProgress, f)
             filamentView.scaleX = transform.scaleX * (1f + sin(phase.toDouble()).toFloat() * 0.012f + releaseBounce * 0.04f)
             filamentView.scaleY = transform.scaleY * (1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f)
@@ -440,6 +460,7 @@ private class KoaSlimeView(
                 releaseAnimator?.cancel()
                 releaseBounce = 0f
                 pressed = true
+                animationPlayer.play("touch_poke", SystemClock.uptimeMillis())
                 interactionState.onPress(true)
                 updateGaze(event.x, event.y)
                 invalidate()
@@ -450,6 +471,9 @@ private class KoaSlimeView(
                 when (val gesture = gestureClassifier.onMove(event.rawX, event.rawY)) {
                     is Gesture.Drag -> {
                         interactionState.onPress(false)
+                        if (animationPlayer.currentClipId != "touch_drag") {
+                            animationPlayer.play("touch_drag", SystemClock.uptimeMillis())
+                        }
                         onDrag(gesture.deltaX, gesture.deltaY)
                     }
                     else -> Unit
@@ -468,11 +492,15 @@ private class KoaSlimeView(
                         KoaMode.MENU_OPEN -> {
                             val action = hitMenuAction(event.x, event.y)
                             animateExpanded(false)
-                            if (action != null) onAction(action)
+                            if (action != null) {
+                                animationPlayer.play(animationForAction(action), SystemClock.uptimeMillis())
+                                onAction(action)
+                            }
                         }
                         else -> Unit
                     }
                 }
+                if (gesture != Gesture.Tap) animationPlayer.play("body_recover", SystemClock.uptimeMillis())
                 performClick()
                 invalidate()
                 return true
@@ -482,6 +510,7 @@ private class KoaSlimeView(
                 animateRelease()
                 gestureClassifier.onUp(event.rawX, event.rawY)
                 interactionState.onPress(false)
+                animationPlayer.play("body_recover", SystemClock.uptimeMillis())
                 invalidate()
                 return true
             }
@@ -522,6 +551,7 @@ private class KoaSlimeView(
         if (expand && interactionState.mode != KoaMode.SPHERE_IDLE) return
         if (!expand && interactionState.mode != KoaMode.MENU_OPEN) return
         interactionState.onTap()
+        animationPlayer.play(if (expand) "effect_menu_open" else "effect_menu_close", SystemClock.uptimeMillis())
         morphAnimator?.cancel()
         morphAnimator = ValueAnimator.ofFloat(expandedFraction, target).apply {
             duration = if (expand) 460L else 360L
@@ -540,6 +570,17 @@ private class KoaSlimeView(
             })
             start()
         }
+    }
+
+    private fun animationForAction(action: MenuAction): String = when (action) {
+        MenuAction.CHATGPT -> "emotion_excited"
+        MenuAction.VOLUME -> "emotion_happy"
+        MenuAction.WIFI -> "emotion_curiosity"
+        MenuAction.BLUETOOTH -> "emotion_curious"
+        MenuAction.ALARM -> "emotion_sleepy"
+        MenuAction.MUSIC -> "emotion_playful"
+        MenuAction.BRIGHTNESS -> "emotion_surprised"
+        MenuAction.FLASHLIGHT -> "emotion_proud"
     }
 
     private fun animateRelease() {
