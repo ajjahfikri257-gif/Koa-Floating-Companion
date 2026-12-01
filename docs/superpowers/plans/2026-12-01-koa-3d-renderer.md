@@ -115,6 +115,6 @@
 - [ ] Install on OPPO A60 / Android 10 and verify transparency, sphere size, face legibility, touch deformation, menu morph, cutout visibility, and thermal/battery behavior.
 - [ ] Mark device-only acceptance criteria complete only after actual phone testing.
 
-## Deferred milestone
+## Remaining verification milestone
 
-Build out the approximately 100 reusable animation clips after the base model, renderer, and animation bridge are stable. Target one GLB model with reusable morph targets/actions, not multiple models.
+The 100-clip procedural animation catalog is implemented in Kotlin and drives the shared GLB morph targets and face transforms. Remaining work is device-side visual/performance verification and tuning on OPPO A60. Keep one GLB model with reusable morph targets and clips, not multiple character models.
