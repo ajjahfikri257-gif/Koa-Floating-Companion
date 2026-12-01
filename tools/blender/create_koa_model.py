@@ -134,6 +134,14 @@ add_curve("Koa_Smile", [(-0.105, -0.735, -0.19), (0, -0.765, -0.235), (0.105, -0
 for side, x in (("L", -0.245), ("R", 0.245)):
     add_curve("Koa_Brow_" + side, [(x - 0.105, -0.70, 0.40), (x, -0.735, 0.445), (x + 0.105, -0.70, 0.40)], 0.018, mouth_mat)
 
+# Convert facial curves to meshes because glTF exports mesh geometry.
+for obj in list(bpy.context.scene.objects):
+    if obj.type == "CURVE":
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.convert(target="MESH")
+
 # Export one reusable model. The shape keys are the shared deformation controls.
 bpy.ops.object.select_all(action="SELECT")
 bpy.context.view_layer.objects.active = body
