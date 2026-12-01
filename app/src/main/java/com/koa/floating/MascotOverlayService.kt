@@ -239,6 +239,7 @@ private class KoaSlimeView(
     private var gazeX = 0f
     private var gazeY = 0f
     private var widthDp = 72
+    private val menuWidthDp = minOf(420f, resources.displayMetrics.widthPixels / density - 16f).coerceAtLeast(280f)
     private var morphAnimator: ValueAnimator? = null
 
     private val idleAnimator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
@@ -353,18 +354,18 @@ private class KoaSlimeView(
         canvas.drawText(date, center, top + 53f * density, subText)
 
         val actions = listOf(
-            Triple(34f, "C", "Chat"),
-            Triple(81f, "V", "Vol"),
-            Triple(128f, "W", "Wi-Fi"),
-            Triple(175f, "B", "BT"),
-            Triple(245f, "A", "Clock"),
-            Triple(292f, "M", "Musik"),
-            Triple(339f, "L", "Layar"),
-            Triple(386f, "F", "Senter")
+            Triple(0.08f, "C", "Chat"),
+            Triple(0.195f, "V", "Vol"),
+            Triple(0.31f, "W", "Wi-Fi"),
+            Triple(0.425f, "B", "BT"),
+            Triple(0.575f, "A", "Clock"),
+            Triple(0.69f, "M", "Musik"),
+            Triple(0.805f, "L", "Layar"),
+            Triple(0.92f, "F", "Senter")
         )
         val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44FFFFFF }
         for ((xDp, glyph, label) in actions) {
-            val x = xDp * density
+            val x = xDp * w
             val y = top + 34f * density
             canvas.drawCircle(x, y, 10.5f * density, circlePaint)
             menuText.textSize = 10f * density
@@ -438,17 +439,17 @@ private class KoaSlimeView(
     private fun hitMenuAction(x: Float, y: Float): MenuAction? {
         if (y < 12f * density || y > 70f * density) return null
         val centers = listOf(
-            34f to MenuAction.CHATGPT,
-            81f to MenuAction.VOLUME,
-            128f to MenuAction.WIFI,
-            175f to MenuAction.BLUETOOTH,
-            245f to MenuAction.ALARM,
-            292f to MenuAction.MUSIC,
-            339f to MenuAction.BRIGHTNESS,
-            386f to MenuAction.FLASHLIGHT
+            0.08f to MenuAction.CHATGPT,
+            0.195f to MenuAction.VOLUME,
+            0.31f to MenuAction.WIFI,
+            0.425f to MenuAction.BLUETOOTH,
+            0.575f to MenuAction.ALARM,
+            0.69f to MenuAction.MUSIC,
+            0.805f to MenuAction.BRIGHTNESS,
+            0.92f to MenuAction.FLASHLIGHT
         )
-        return centers.firstOrNull { (center, _) ->
-            abs(x - center * density) <= 15f * density
+        return centers.firstOrNull { (fraction, _) ->
+            abs(x - width * fraction) <= 16f * density
         }?.second
     }
 
@@ -463,7 +464,7 @@ private class KoaSlimeView(
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 expandedFraction = it.animatedValue as Float
-                widthDp = lerp(72f, 420f, expandedFraction).roundToInt()
+                widthDp = lerp(72f, menuWidthDp, expandedFraction).roundToInt()
                 onWidthChanged(widthDp)
                 requestLayout()
                 invalidate()
