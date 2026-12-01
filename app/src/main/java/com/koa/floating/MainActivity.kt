@@ -31,7 +31,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val info = TextView(this).apply {
-            text = "Maskot slime Koa kecil yang bisa kamu sentuh dan geser. Ketuk Koa untuk membuka menu pintasan: ChatGPT, volume, Wi-Fi, Bluetooth, dan alarm.\n\nAktifkan izin tampil di atas aplikasi lain, lalu mulai Koa."
+            text = "Maskot slime Koa kecil yang bisa kamu sentuh dan geser. Ketuk Koa untuk membuka menu pintasan: ChatGPT, volume, Wi-Fi, Bluetooth, jam, musik, kecerahan, dan pintasan senter.\n\nAktifkan izin tampil di atas aplikasi lain, lalu mulai Koa."
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
