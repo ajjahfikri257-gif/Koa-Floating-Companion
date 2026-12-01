@@ -130,12 +130,22 @@ class MascotOverlayService : Service() {
                 launchSystemScreen(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             KoaSlimeView.MenuAction.ALARM ->
                 launchSystemScreen(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+            KoaSlimeView.MenuAction.MUSIC -> {
+                val music = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+                launchSystemScreen(music)
+            }
+            KoaSlimeView.MenuAction.BRIGHTNESS ->
+                launchSystemScreen(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+            KoaSlimeView.MenuAction.FLASHLIGHT ->
+                launchSystemScreen(Intent(Settings.ACTION_SETTINGS))
         }
     }
 
     private fun launchSystemScreen(intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(intent) }
+        val resolved = if (packageManager.resolveActivity(intent, 0) != null) intent
+            else Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(resolved) }
     }
 
     private fun dp(value: Int): Int =
@@ -170,7 +180,7 @@ private class KoaSlimeView(
     private val onDrag: (Float, Float) -> Unit,
     private val onAction: (MenuAction) -> Unit
 ) : View(context) {
-    enum class MenuAction { CHATGPT, VOLUME, WIFI, BLUETOOTH, ALARM }
+    enum class MenuAction { CHATGPT, VOLUME, WIFI, BLUETOOTH, ALARM, MUSIC, BRIGHTNESS, FLASHLIGHT }
 
     private val density = resources.displayMetrics.density
     private val gestureClassifier = KoaGestureClassifier(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
@@ -282,26 +292,28 @@ private class KoaSlimeView(
         )
         shine.shader = null
 
-        val faceCenter = lerp(w / 2f, left + 43f * density, f)
-        val eyeY = top + 39f * density
-        val eyeGap = lerp(11f * density, 10f * density, f)
-        val eyeRadius = lerp(8.2f * density, 7.5f * density, f)
-        for (direction in listOf(-1f, 1f)) {
-            val ex = faceCenter + direction * eyeGap
-            canvas.drawCircle(ex, eyeY, eyeRadius, eyeWhite)
-            canvas.drawCircle(
-                ex + gazeX * 2.1f * density,
-                eyeY + gazeY * 1.8f * density,
-                eyeRadius * 0.48f,
-                pupil
-            )
-            canvas.drawCircle(ex - 1.8f * density, eyeY - 2.4f * density, 1.5f * density, eyeWhite)
+        if (f < 0.9f) {
+            val faceCenter = lerp(w / 2f, left + 43f * density, f)
+            val eyeY = top + 39f * density
+            val eyeGap = lerp(11f * density, 10f * density, f)
+            val eyeRadius = lerp(8.2f * density, 7.5f * density, f)
+            for (direction in listOf(-1f, 1f)) {
+                val ex = faceCenter + direction * eyeGap
+                canvas.drawCircle(ex, eyeY, eyeRadius, eyeWhite)
+                canvas.drawCircle(
+                    ex + gazeX * 2.1f * density,
+                    eyeY + gazeY * 1.8f * density,
+                    eyeRadius * 0.48f,
+                    pupil
+                )
+                canvas.drawCircle(ex - 1.8f * density, eyeY - 2.4f * density, 1.5f * density, eyeWhite)
+            }
+            val smile = Path().apply {
+                moveTo(faceCenter - 4.5f * density, eyeY + 10f * density)
+                quadTo(faceCenter, eyeY + 15f * density, faceCenter + 4.5f * density, eyeY + 10f * density)
+            }
+            canvas.drawPath(smile, mouth)
         }
-        val smile = Path().apply {
-            moveTo(faceCenter - 4.5f * density, eyeY + 10f * density)
-            quadTo(faceCenter, eyeY + 15f * density, faceCenter + 4.5f * density, eyeY + 10f * density)
-        }
-        canvas.drawPath(smile, mouth)
 
         if (f > 0.35f) drawMenu(canvas, w, top, f)
         canvas.restore()
@@ -314,25 +326,29 @@ private class KoaSlimeView(
         menuText.textSize = 12f * density
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
         val date = java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()).format(java.util.Date())
-        canvas.drawText(time, 112f * density, top + 39f * density, menuText)
-        canvas.drawText(date, 112f * density, top + 53f * density, subText)
+        val center = w / 2f
+        canvas.drawText(time, center, top + 39f * density, menuText)
+        canvas.drawText(date, center, top + 53f * density, subText)
 
         val actions = listOf(
-            Triple(188f, "C", "Chat"),
-            Triple(226f, "V", "Vol"),
-            Triple(264f, "W", "Wi-Fi"),
-            Triple(302f, "B", "BT"),
-            Triple(340f, "A", "Alarm")
+            Triple(34f, "C", "Chat"),
+            Triple(81f, "V", "Vol"),
+            Triple(128f, "W", "Wi-Fi"),
+            Triple(175f, "B", "BT"),
+            Triple(245f, "A", "Clock"),
+            Triple(292f, "M", "Musik"),
+            Triple(339f, "L", "Layar"),
+            Triple(386f, "F", "Senter")
         )
         val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44FFFFFF }
         for ((xDp, glyph, label) in actions) {
             val x = xDp * density
-            val y = top + 35f * density
-            canvas.drawCircle(x, y, 12f * density, circlePaint)
-            menuText.textSize = 11f * density
-            canvas.drawText(glyph, x, y + 4f * density, menuText)
-            subText.textSize = 7.5f * density
-            canvas.drawText(label, x, top + 57f * density, subText)
+            val y = top + 34f * density
+            canvas.drawCircle(x, y, 10.5f * density, circlePaint)
+            menuText.textSize = 10f * density
+            canvas.drawText(glyph, x, y + 3.5f * density, menuText)
+            subText.textSize = 7f * density
+            canvas.drawText(label, x, top + 56f * density, subText)
         }
     }
 
@@ -400,11 +416,14 @@ private class KoaSlimeView(
     private fun hitMenuAction(x: Float, y: Float): MenuAction? {
         if (y < 12f * density || y > 70f * density) return null
         val centers = listOf(
-            188f to MenuAction.CHATGPT,
-            226f to MenuAction.VOLUME,
-            264f to MenuAction.WIFI,
-            302f to MenuAction.BLUETOOTH,
-            340f to MenuAction.ALARM
+            34f to MenuAction.CHATGPT,
+            81f to MenuAction.VOLUME,
+            128f to MenuAction.WIFI,
+            175f to MenuAction.BLUETOOTH,
+            245f to MenuAction.ALARM,
+            292f to MenuAction.MUSIC,
+            339f to MenuAction.BRIGHTNESS,
+            386f to MenuAction.FLASHLIGHT
         )
         return centers.firstOrNull { (center, _) ->
             abs(x - center * density) <= 15f * density
@@ -422,7 +441,7 @@ private class KoaSlimeView(
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 expandedFraction = it.animatedValue as Float
-                widthDp = lerp(72f, 360f, expandedFraction).roundToInt()
+                widthDp = lerp(72f, 420f, expandedFraction).roundToInt()
                 onWidthChanged(widthDp)
                 requestLayout()
                 invalidate()
