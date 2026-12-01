@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -14,17 +15,25 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
+import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class MascotOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var mascot: KoaSlimeView? = null
+    private var params: WindowManager.LayoutParams? = null
     private val channelId = "koa_companion"
 
     override fun onCreate() {
@@ -36,7 +45,9 @@ class MascotOverlayService : Service() {
 
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(channelId, "Koa Companion", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(
+            NotificationChannel(channelId, "Koa Companion", NotificationManager.IMPORTANCE_LOW)
+        )
     }
 
     private fun buildNotification(): Notification {
@@ -47,7 +58,7 @@ class MascotOverlayService : Service() {
         )
         return Notification.Builder(this, channelId)
             .setContentTitle("Koa sedang aktif")
-            .setContentText("Ketuk Koa untuk membuka ChatGPT")
+            .setContentText("Ketuk Koa untuk membuka menu")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(pending)
             .setOngoing(true)
@@ -56,30 +67,77 @@ class MascotOverlayService : Service() {
 
     private fun showMascot() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val view = KoaSlimeView(this).apply { setOnClickListener { openChatGPT() } }
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-        val params = WindowManager.LayoutParams(
-            dp(190), dp(82), type,
+        val overlayParams = WindowManager.LayoutParams(
+            dp(72), dp(78),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                WindowManager.LayoutParams.TYPE_PHONE
+            },
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = 0
-            y = 0
+            y = dp(4)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
         }
+        params = overlayParams
+        val view = KoaSlimeView(
+            context = this,
+            onWidthChanged = { width ->
+                overlayParams.width = dp(width)
+                mascot?.let { current ->
+                    if (current.isAttachedToWindow) windowManager.updateViewLayout(current, overlayParams)
+                }
+            },
+            onDrag = { dx, dy ->
+                overlayParams.x += dx.roundToInt()
+                overlayParams.y = (overlayParams.y + dy.roundToInt()).coerceAtLeast(0)
+                mascot?.let { current ->
+                    if (current.isAttachedToWindow) windowManager.updateViewLayout(current, overlayParams)
+                }
+            },
+            onAction = ::runMenuAction
+        )
         mascot = view
-        windowManager.addView(view, params)
+        windowManager.addView(view, overlayParams)
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun runMenuAction(action: KoaSlimeView.MenuAction) {
+        when (action) {
+            KoaSlimeView.MenuAction.CHATGPT -> openChatGPT()
+            KoaSlimeView.MenuAction.VOLUME -> {
+                val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
+            }
+            KoaSlimeView.MenuAction.WIFI -> {
+                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Intent(Settings.Panel.ACTION_WIFI)
+                } else {
+                    Intent(Settings.ACTION_WIFI_SETTINGS)
+                }
+                launchSystemScreen(intent)
+            }
+            KoaSlimeView.MenuAction.BLUETOOTH ->
+                launchSystemScreen(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            KoaSlimeView.MenuAction.ALARM ->
+                launchSystemScreen(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        }
+    }
+
+    private fun launchSystemScreen(intent: Intent) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).roundToInt()
 
     private fun openChatGPT() {
         val launch = packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
@@ -87,39 +145,74 @@ class MascotOverlayService : Service() {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launch)
         } else {
-            val web = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://chatgpt.com"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(web)
+            launchSystemScreen(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://chatgpt.com")))
         }
     }
 
     override fun onDestroy() {
         mascot?.let {
-            it.stopAnimation()
-            if (::windowManager.isInitialized) windowManager.removeView(it)
+            it.stopAnimations()
+            if (::windowManager.isInitialized && it.isAttachedToWindow) windowManager.removeView(it)
         }
         mascot = null
+        params = null
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 }
 
-private class KoaSlimeView(context: android.content.Context) : View(context) {
+private class KoaSlimeView(
+    context: android.content.Context,
+    private val onWidthChanged: (Int) -> Unit,
+    private val onDrag: (Float, Float) -> Unit,
+    private val onAction: (MenuAction) -> Unit
+) : View(context) {
+    enum class MenuAction { CHATGPT, VOLUME, WIFI, BLUETOOTH, ALARM }
+
     private val density = resources.displayMetrics.density
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+        color = 0x99FFFFFF.toInt()
+    }
     private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
     private val eyeWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val pupil = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(27, 24, 57) }
+    private val pupil = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(31, 24, 65) }
     private val mouth = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(48, 24, 76)
+        color = Color.rgb(43, 26, 75)
         style = Paint.Style.STROKE
-        strokeWidth = 2.2f * density
+        strokeWidth = 2f * density
         strokeCap = Paint.Cap.ROUND
     }
+    private val menuText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    }
+    private val subText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xDDEEF2FF.toInt()
+        textAlign = Paint.Align.CENTER
+        textSize = 8f * density
+    }
+
     private var phase = 0f
-    private val animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
-        duration = 2600L
+    private var expandedFraction = 0f
+    private var pressed = false
+    private var dragging = false
+    private var downX = 0f
+    private var downY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var gazeX = 0f
+    private var gazeY = 0f
+    private var widthDp = 72
+    private var morphAnimator: ValueAnimator? = null
+
+    private val idleAnimator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+        duration = 2800L
         repeatCount = ValueAnimator.INFINITE
         addUpdateListener {
             phase = it.animatedValue as Float
@@ -129,74 +222,221 @@ private class KoaSlimeView(context: android.content.Context) : View(context) {
 
     init {
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-        animator.start()
-        contentDescription = "Koa, maskot slime biru ungu"
+        isClickable = true
+        contentDescription = "Koa, slime jelly biru ungu. Ketuk untuk membuka menu."
+        idleAnimator.start()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        val cx = w / 2f
-        val bob = sin(phase.toDouble()).toFloat() * 1.5f * density
-        val squash = 1f + sin(phase.toDouble() * 2).toFloat() * 0.025f
-        val left = 5f * density
-        val right = w - 5f * density
-        val top = 3f * density + bob
-        val bottom = h - 2f * density
-        val rect = RectF(left, top, right, bottom)
+        if (w <= 0f || h <= 0f) return
 
-        // A transparent circular opening keeps the centered selfie camera visible.
+        val f = expandedFraction
+        val bodyWidth = lerp(64f, w - 8f * density, f).coerceAtLeast(1f)
+        val bodyHeight = 64f * density
+        val left = (w - bodyWidth) / 2f
+        val top = 7f * density + sin(phase.toDouble()).toFloat() * 1.1f * density
+        val right = left + bodyWidth
+        val bottom = top + bodyHeight
+        val corner = 32f * density
+        val rect = RectF(left, top, right, bottom)
+        val squashY = if (pressed) 0.91f else 1f + sin(phase.toDouble() * 2).toFloat() * 0.018f
+        val stretchX = if (pressed) 1.045f else 1f
+
+        canvas.save()
+        canvas.scale(stretchX, squashY, w / 2f, (top + bottom) / 2f)
+
         val silhouette = Path().apply {
             fillType = Path.FillType.EVEN_ODD
-            addRoundRect(rect, 34f * density, 34f * density, Path.Direction.CW)
-            addOval(
-                RectF(cx - 10f * density, top - 1f * density, cx + 10f * density, top + 19f * density),
-                Path.Direction.CW
-            )
+            addRoundRect(rect, corner, corner, Path.Direction.CW)
+            // A transparent camera opening remains visible in both the ball and menu states.
+            addCircle(w / 2f, 7f * density, 9.5f * density, Path.Direction.CW)
         }
-        canvas.save()
-        canvas.scale(1f, squash, cx, h * 0.55f)
+
         body.shader = LinearGradient(
-            0f, top, w, bottom,
-            intArrayOf(Color.rgb(116, 119, 255), Color.rgb(91, 67, 190), Color.rgb(48, 160, 230)),
-            null, Shader.TileMode.CLAMP
+            left, top, right, bottom,
+            intArrayOf(
+                0xE9A6B7FF.toInt(),
+                0xE98278E8.toInt(),
+                0xE95A9DEB.toInt()
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP
         )
-        body.setShadowLayer(8f * density, 0f, 3f * density, 0x660D0B2D)
+        body.setShadowLayer(9f * density, 0f, 3f * density, 0x660B0925)
         canvas.drawPath(silhouette, body)
         body.clearShadowLayer()
         body.shader = null
 
-        // Soft glass-like highlight.
+        rim.color = 0x99FFFFFF.toInt()
+        canvas.drawRoundRect(rect, corner, corner, rim)
+
+        // Soft glossy reflection and a subtle inner glow create a translucent jelly finish.
         shine.shader = LinearGradient(
-            0f, top, 0f, top + 32f * density,
-            0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+            0f, top, 0f, top + 35f * density,
+            0x88FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP
         )
         canvas.drawOval(
-            RectF(left + 18f * density, top + 5f * density, right - 18f * density, top + 34f * density),
+            RectF(left + 14f * density, top + 3f * density, right - 14f * density, top + 31f * density),
             shine
         )
         shine.shader = null
 
-        // Expressive eyes sit below and to either side of the camera opening.
-        val eyeY = top + 48f * density
-        val eyeOffset = 33f * density
-        val eyeRadius = 7.2f * density
+        val faceCenter = lerp(w / 2f, left + 43f * density, f)
+        val eyeY = top + 39f * density
+        val eyeGap = lerp(11f * density, 10f * density, f)
+        val eyeRadius = lerp(8.2f * density, 7.5f * density, f)
         for (direction in listOf(-1f, 1f)) {
-            val ex = cx + direction * eyeOffset
+            val ex = faceCenter + direction * eyeGap
             canvas.drawCircle(ex, eyeY, eyeRadius, eyeWhite)
-            canvas.drawCircle(ex + direction * 1.1f * density, eyeY + 1f * density, 3.7f * density, pupil)
-            canvas.drawCircle(ex - 1.5f * density, eyeY - 2.1f * density, 1.3f * density, eyeWhite)
+            canvas.drawCircle(
+                ex + gazeX * 2.1f * density,
+                eyeY + gazeY * 1.8f * density,
+                eyeRadius * 0.48f,
+                pupil
+            )
+            canvas.drawCircle(ex - 1.8f * density, eyeY - 2.4f * density, 1.5f * density, eyeWhite)
         }
         val smile = Path().apply {
-            moveTo(cx - 5f * density, eyeY + 9f * density)
-            quadTo(cx, eyeY + 14f * density, cx + 5f * density, eyeY + 9f * density)
+            moveTo(faceCenter - 4.5f * density, eyeY + 10f * density)
+            quadTo(faceCenter, eyeY + 15f * density, faceCenter + 4.5f * density, eyeY + 10f * density)
         }
         canvas.drawPath(smile, mouth)
+
+        if (f > 0.35f) drawMenu(canvas, w, top, f)
         canvas.restore()
     }
 
-    fun stopAnimation() {
-        animator.cancel()
+    private fun drawMenu(canvas: Canvas, w: Float, top: Float, fraction: Float) {
+        val alpha = (255f * ((fraction - 0.25f) / 0.75f).coerceIn(0f, 1f)).roundToInt()
+        menuText.alpha = alpha
+        subText.alpha = alpha
+        menuText.textSize = 12f * density
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val date = java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()).format(java.util.Date())
+        canvas.drawText(time, 112f * density, top + 39f * density, menuText)
+        canvas.drawText(date, 112f * density, top + 53f * density, subText)
+
+        val actions = listOf(
+            Triple(188f, "C", "Chat"),
+            Triple(226f, "V", "Vol"),
+            Triple(264f, "W", "Wi-Fi"),
+            Triple(302f, "B", "BT"),
+            Triple(340f, "A", "Alarm")
+        )
+        val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44FFFFFF }
+        for ((xDp, glyph, label) in actions) {
+            val x = xDp * density
+            val y = top + 35f * density
+            canvas.drawCircle(x, y, 12f * density, circlePaint)
+            menuText.textSize = 11f * density
+            canvas.drawText(glyph, x, y + 4f * density, menuText)
+            subText.textSize = 7.5f * density
+            canvas.drawText(label, x, top + 57f * density, subText)
+        }
     }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                lastX = event.rawX
+                lastY = event.rawY
+                dragging = false
+                pressed = true
+                updateGaze(event.x, event.y)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val totalX = event.x - downX
+                val totalY = event.y - downY
+                if (!dragging && (abs(totalX) > touchSlop || abs(totalY) > touchSlop)) dragging = true
+                if (dragging) {
+                    val dx = event.rawX - lastX
+                    val dy = event.rawY - lastY
+                    onDrag(dx, dy)
+                    lastX = event.rawX
+                    lastY = event.rawY
+                } else {
+                    updateGaze(event.x, event.y)
+                }
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                pressed = false
+                if (!dragging) {
+                    if (expandedFraction < 0.5f) {
+                        animateExpanded(true)
+                    } else {
+                        val action = hitMenuAction(event.x, event.y)
+                        if (action != null) onAction(action) else animateExpanded(false)
+                    }
+                }
+                performClick()
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pressed = false
+                dragging = false
+                invalidate()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    private fun updateGaze(x: Float, y: Float) {
+        gazeX = ((x - width / 2f) / (width / 2f)).coerceIn(-1f, 1f)
+        gazeY = ((y - height / 2f) / (height / 2f)).coerceIn(-1f, 1f)
+    }
+
+    private fun hitMenuAction(x: Float, y: Float): MenuAction? {
+        if (y < 12f * density || y > 70f * density) return null
+        val centers = listOf(
+            188f to MenuAction.CHATGPT,
+            226f to MenuAction.VOLUME,
+            264f to MenuAction.WIFI,
+            302f to MenuAction.BLUETOOTH,
+            340f to MenuAction.ALARM
+        )
+        return centers.firstOrNull { (center, _) ->
+            abs(x - center * density) <= 15f * density
+        }?.second
+    }
+
+    private fun animateExpanded(expand: Boolean) {
+        morphAnimator?.cancel()
+        val target = if (expand) 1f else 0f
+        morphAnimator = ValueAnimator.ofFloat(expandedFraction, target).apply {
+            duration = if (expand) 460L else 360L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                expandedFraction = it.animatedValue as Float
+                widthDp = lerp(72f, 360f, expandedFraction).roundToInt()
+                onWidthChanged(widthDp)
+                requestLayout()
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    fun stopAnimations() {
+        idleAnimator.cancel()
+        morphAnimator?.cancel()
+    }
+
+    private fun lerp(start: Float, end: Float, amount: Float): Float =
+        start + (end - start) * amount
 }
