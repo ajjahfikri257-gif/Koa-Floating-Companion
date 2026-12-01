@@ -2,6 +2,12 @@ import bpy
 import math
 import os
 import sys
+import glob
+# Ubuntu packages install NumPy into the system dist-packages directory;
+# Blender's bundled Python does not always include that directory by default.
+for package_path in glob.glob("/usr/lib/python3*/dist-packages"):
+    if package_path not in sys.path:
+        sys.path.append(package_path)
 from mathutils import Vector
 
 OUTPUT = os.environ.get("KOA_GLB_OUTPUT", "app/src/main/assets/models/koa.glb")
