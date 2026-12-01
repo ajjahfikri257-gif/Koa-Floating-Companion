@@ -19,3 +19,16 @@ Allow **Display over other apps** for Koa. Android 13+ may also ask for notifica
 The mascot is a shortcut only. It does not read or send messages to ChatGPT and does not share ChatGPT conversation history or memory.
 
 Package: `com.koa.floating`
+
+
+## 3D jelly renderer milestone
+
+The floating overlay now has a Filament-backed GLB renderer path. GitHub Actions installs Blender and generates the single Koa GLB asset from tools/blender/create_koa_model.py before packaging the APK.
+
+- One round blue-violet jelly model with large eyes and facial details.
+- Semi-transparent PBR body material with a glossy coat and transmission.
+- GLB morph targets: PressSquash, JumpStretch, WideStretch, WobbleLeft, WobbleRight, Recover, and IdlePulse.
+- The renderer uses Filament 1.81.0 and a transparent TextureView. Canvas remains as a fallback if native rendering or the model asset cannot load.
+- Touch, drag, menu actions, and screen-bound clamping remain owned by the existing overlay service.
+
+**Verification note:** CI can verify GLB generation, Kotlin compilation, unit tests, and APK packaging. Transparent composition, actual mascot scale, front-camera clearance, thermal behavior, and OEM TextureView behavior still require installation and testing on the OPPO A60.
