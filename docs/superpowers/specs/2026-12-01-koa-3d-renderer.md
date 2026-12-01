@@ -19,7 +19,8 @@ Replace the interim Canvas illustration with one real-time 3D Koa character rend
 
 ## Architecture decisions
 
-- Keep the existing native Kotlin Android app, WindowManager foreground overlay, Java 17, minSdk 26, and compileSdk 35.
+- Keep the existing native Kotlin Android app, WindowManager foreground overlay, Java 17, minSdk 26, targetSdk 35, and compileSdk 37.
+- Build with Android Gradle Plugin 9.1.1, Gradle 9.3.1, and Kotlin Gradle Plugin 2.4.21; built-in Kotlin is disabled to retain the explicit Kotlin plugin.
 - Use Google Filament directly, not SceneView/Compose. Filament is a real-time PBR renderer with Android Java APIs and glTF 2.0 loading. The current app does not use Compose, so a direct integration avoids an unnecessary UI migration.
 - Use a transparent-capable TextureView hosted inside the overlay. Filament officially supports rendering to TextureView; its Android samples also demonstrate transparent rendering with SurfaceView. The overlay implementation must be tested on the target OPPO device because compositor behavior varies by Android/OEM.
 - Pin all Filament Android artifacts to version 1.81.0 for reproducible builds. Keep the engine, glTF loader, and utility artifacts on the exact same version.
