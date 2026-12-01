@@ -108,7 +108,8 @@ class KoaFilamentTextureView @JvmOverloads constructor(
                             trackedPupils = trackedPupils + TrackedPupil(transformInstance, baseTransform)
                         }
                         val kind = when {
-                            nodeName.startsWith("Koa_Eye_") || nodeName.startsWith("Koa_Pupil_") || nodeName.startsWith("Koa_Glint_") -> "eye"
+                            nodeName.startsWith("Koa_Eye_") -> "eye"
+                            nodeName.startsWith("Koa_Pupil_") || nodeName.startsWith("Koa_Glint_") -> "eye_detail"
                             nodeName == "Koa_Smile" -> "mouth"
                             nodeName == "Koa_Brow_L" -> "brow_left"
                             nodeName == "Koa_Brow_R" -> "brow_right"
@@ -157,9 +158,13 @@ class KoaFilamentTextureView @JvmOverloads constructor(
         val mouthAmount = mouthOpen.coerceIn(0f, 1f)
         val browAmount = browTilt.coerceIn(-1f, 1f)
         trackedFaceParts.forEach { part ->
-            val transform = part.baseTransform.copyOf()
+            val transform = if (part.kind == "eye_detail") {
+                transformManager.getTransform(part.instance, FloatArray(16))
+            } else {
+                part.baseTransform.copyOf()
+            }
             when (part.kind) {
-                "eye" -> transform[10] = part.baseTransform[10] * (1f - 0.94f * blinkAmount)
+                "eye", "eye_detail" -> transform[10] = part.baseTransform[10] * (1f - 0.94f * blinkAmount)
                 "mouth" -> {
                     transform[10] = part.baseTransform[10] * (1f + 1.25f * mouthAmount)
                     transform[0] = part.baseTransform[0] * (1f + 0.18f * mouthAmount)
