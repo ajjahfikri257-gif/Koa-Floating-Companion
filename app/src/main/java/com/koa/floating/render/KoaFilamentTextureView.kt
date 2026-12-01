@@ -99,7 +99,12 @@ class KoaFilamentTextureView @JvmOverloads constructor(
         morphTargetNames.forEachIndexed { index, name ->
             weights[index] = weightsByName[name] ?: 0f
         }
-        viewer.engine.renderableManager.setMorphWeights(instance, weights)
+        runCatching {
+            viewer.engine.renderableManager.setMorphWeights(instance, weights)
+        }.onFailure { error ->
+            Log.w(TAG, "Morph target update unavailable; keeping transform animation", error)
+            morphEntityInstance = 0
+        }
     }
 
     override fun doFrame(frameTimeNanos: Long) {
