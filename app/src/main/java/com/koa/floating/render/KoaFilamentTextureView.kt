@@ -28,7 +28,9 @@ class KoaFilamentTextureView @JvmOverloads constructor(
     private var morphEntityInstance: Int = 0
     private var morphTargetNames: Array<String> = emptyArray()
     private data class TrackedPupil(val instance: Int, val baseTransform: FloatArray)
+    private data class TrackedFacePart(val instance: Int, val baseTransform: FloatArray, val kind: String)
     private var trackedPupils: List<TrackedPupil> = emptyList()
+    private var trackedFaceParts: List<TrackedFacePart> = emptyList()
 
     init {
         isOpaque = false
@@ -56,6 +58,7 @@ class KoaFilamentTextureView @JvmOverloads constructor(
         morphEntityInstance = 0
         morphTargetNames = emptyArray()
         trackedPupils = emptyList()
+        trackedFaceParts = emptyList()
         onModelStateChanged(false)
         super.onDetachedFromWindow()
     }
@@ -97,13 +100,25 @@ class KoaFilamentTextureView @JvmOverloads constructor(
                         morphTargetNames = names
                     }
                     val nodeName = asset.getName(entity).orEmpty()
-                    if (nodeName.contains("Pupil") || nodeName.contains("Glint")) {
-                        val transformManager = viewer.engine.transformManager
-                        val transformInstance = transformManager.getInstance(entity)
-                        if (transformInstance != 0) {
-                            trackedPupils = trackedPupils + TrackedPupil(
+                    val transformManager = viewer.engine.transformManager
+                    val transformInstance = transformManager.getInstance(entity)
+                    if (transformInstance != 0) {
+                        val baseTransform = transformManager.getTransform(transformInstance, FloatArray(16))
+                        if (nodeName.contains("Pupil") || nodeName.contains("Glint")) {
+                            trackedPupils = trackedPupils + TrackedPupil(transformInstance, baseTransform)
+                        }
+                        val kind = when {
+                            nodeName.startsWith("Koa_Eye_") -> "eye"
+                            nodeName == "Koa_Smile" -> "mouth"
+                            nodeName == "Koa_Brow_L" -> "brow_left"
+                            nodeName == "Koa_Brow_R" -> "brow_right"
+                            else -> null
+                        }
+                        if (kind != null) {
+                            trackedFaceParts = trackedFaceParts + TrackedFacePart(
                                 transformInstance,
-                                transformManager.getTransform(transformInstance, FloatArray(16))
+                                baseTransform,
+                                kind
                             )
                         }
                     }
@@ -132,6 +147,27 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             transform[12] += horizontal
             transform[14] += vertical
             runCatching { transformManager.setTransform(pupil.instance, transform) }
+        }
+    }
+
+    fun setExpression(blink: Float, mouthOpen: Float, browTilt: Float) {
+        val viewer = modelViewer ?: return
+        val transformManager = viewer.engine.transformManager
+        val blinkAmount = blink.coerceIn(0f, 1f)
+        val mouthAmount = mouthOpen.coerceIn(0f, 1f)
+        val browAmount = browTilt.coerceIn(-1f, 1f)
+        trackedFaceParts.forEach { part ->
+            val transform = part.baseTransform.copyOf()
+            when (part.kind) {
+                "eye" -> transform[10] = part.baseTransform[10] * (1f - 0.94f * blinkAmount)
+                "mouth" -> {
+                    transform[10] = part.baseTransform[10] * (1f + 1.25f * mouthAmount)
+                    transform[0] = part.baseTransform[0] * (1f + 0.18f * mouthAmount)
+                }
+                "brow_left" -> android.opengl.Matrix.rotateM(transform, 0, browAmount * 12f, 0f, 1f, 0f)
+                "brow_right" -> android.opengl.Matrix.rotateM(transform, 0, -browAmount * 12f, 0f, 1f, 0f)
+            }
+            runCatching { transformManager.setTransform(part.instance, transform) }
         }
     }
 
