@@ -43,7 +43,7 @@ def make_principled(name, color, roughness=0.25, metallic=0.0, alpha=1.0, transm
     set_input(shader, ["Coat Roughness", "Clearcoat Roughness"], 0.16)
     if alpha < 1.0:
         try:
-            material.surface_render_method = "DITHERED"
+            material.surface_render_method = "BLENDED"
         except Exception:
             try:
                 material.blend_method = "BLEND"
