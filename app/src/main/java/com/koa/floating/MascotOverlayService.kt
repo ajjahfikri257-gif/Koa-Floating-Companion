@@ -101,8 +101,16 @@ class MascotOverlayService : Service() {
                 }
             },
             onDrag = { dx, dy ->
-                overlayParams.x += dx.roundToInt()
-                overlayParams.y = (overlayParams.y + dy.roundToInt()).coerceAtLeast(0)
+                val position = KoaOverlayBounds.clamp(
+                    x = overlayParams.x + dx.roundToInt(),
+                    y = overlayParams.y + dy.roundToInt(),
+                    screenWidthPx = resources.displayMetrics.widthPixels,
+                    screenHeightPx = resources.displayMetrics.heightPixels,
+                    overlayWidthPx = overlayParams.width,
+                    overlayHeightPx = overlayParams.height
+                )
+                overlayParams.x = position.x
+                overlayParams.y = position.y
                 mascot?.let { current ->
                     if (current.isAttachedToWindow) windowManager.updateViewLayout(current, overlayParams)
                 }
