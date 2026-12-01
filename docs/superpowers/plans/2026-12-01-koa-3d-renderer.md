@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- compileSdk = 35, minSdk = 26, Java/JVM target 17.
+- compileSdk = 37, minSdk = 26, Java/JVM target 17.
 - Keep native Kotlin Views; do not migrate to Jetpack Compose.
 - Resting mascot diameter is approximately 64 dp.
 - Preserve existing KoaInteractionState, KoaGestureClassifier, and overlay bounds behavior.
