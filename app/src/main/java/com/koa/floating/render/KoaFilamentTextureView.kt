@@ -7,6 +7,7 @@ import android.view.Choreographer
 import android.view.TextureView
 import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
+import com.google.android.filament.Renderer
 import com.google.android.filament.android.UiHelper
 import com.google.android.filament.utils.ModelViewer
 import java.nio.ByteBuffer
@@ -68,6 +69,10 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             }
             val viewer = ModelViewer(this, uiHelper = helper)
             modelViewer = viewer
+            viewer.view.blendMode = com.google.android.filament.View.BlendMode.TRANSLUCENT
+            viewer.renderer.setClearOptions(
+                Renderer.ClearOptions(doubleArrayOf(0.0, 0.0, 0.0, 0.0), 0, true, false)
+            )
             val bytes = context.assets.open("models/koa.glb").use { it.readBytes() }
             val buffer = ByteBuffer.allocateDirect(bytes.size).apply {
                 put(bytes)
