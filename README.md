@@ -30,7 +30,7 @@ Allow **Display over other apps** for Koa. Android 13+ may also ask for notifica
 
 GitHub Actions verifies GLB generation, Kotlin unit tests, debug APK compilation, and artifact upload. The 3D model contains the initial morph controls for press, jump, horizontal stretch, wobble, recovery, and idle pulse.
 
-The approximately 100-clip animation library is a later milestone. Actual transparency, visual scale, camera-cutout clearance, GPU performance, and OEM TextureView behavior still require installation and testing on the OPPO A60.
+The animation catalog contains 100 reusable procedural clips across idle, emotion, body motion, touch, gaze, and effect groups. One GLB model reuses seven body morph targets and independent facial transforms; it does not use 100 separate models. Actual transparency, visual scale, camera-cutout clearance, GPU performance, and OEM TextureView behavior still require installation and testing on the OPPO A60.
 
 The mascot is a shortcut/control companion only. It does not read or send messages to ChatGPT or share ChatGPT conversation history.
 
