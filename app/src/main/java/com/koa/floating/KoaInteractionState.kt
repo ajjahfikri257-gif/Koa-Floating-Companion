@@ -15,9 +15,9 @@ data class KoaGeometry(
 )
 
 /**
- * Deterministic interaction state shared by the overlay and its renderer.
- * Animation time is supplied by the view; this class owns only semantic state
- * and normalized geometry so a future 3D renderer can reuse the same contract.
+ * Deterministic interaction state shared by the overlay and its Filament renderer.
+ * Animation time is supplied by the view; this class owns semantic state and
+ * normalized geometry independently of Android rendering details.
  */
 class KoaInteractionState {
     var mode: KoaMode = KoaMode.SPHERE_IDLE
