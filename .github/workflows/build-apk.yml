@@ -23,9 +23,11 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
       - name: Generate Koa 3D model
-        run: blender --background --factory-startup --python tools/blender/create_koa_model.py
+        run: |
+          blender --background --factory-startup --python tools/blender/create_koa_model.py
+          test -s app/src/main/assets/models/koa.glb
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Build debug APK
