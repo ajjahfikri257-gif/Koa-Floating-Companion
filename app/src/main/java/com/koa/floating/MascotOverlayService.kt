@@ -374,7 +374,12 @@ private class KoaSlimeView(
                         animateExpanded(true)
                     } else {
                         val action = hitMenuAction(event.x, event.y)
-                        if (action != null) onAction(action) else animateExpanded(false)
+                        if (action != null) {
+                            animateExpanded(false)
+                            onAction(action)
+                        } else {
+                            animateExpanded(false)
+                        }
                     }
                 }
                 performClick()
