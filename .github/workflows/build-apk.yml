@@ -1,7 +1,7 @@
 name: Build Koa APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'feat/koa-jelly-interaction' ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
