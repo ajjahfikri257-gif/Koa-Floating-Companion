@@ -1,36 +1,37 @@
-# Koa Floating Companion 🌸
+# Koa Floating Companion 💜
 
-A lightweight Android floating mascot companion for quick access to the official ChatGPT app.
+A small floating jelly mascot and quick-control menu for Android.
 
-## Features
-- Draggable flower mascot overlay.
-- Tap the mascot to open the installed ChatGPT app.
-- Falls back to https://chatgpt.com when the app is not installed.
-- Start and stop controls from the companion app.
-- No API key and no separate AI backend.
+## Current features
+
+- Small round blue-violet Koa, designed around 64 dp.
+- Filament 3D model loaded from one generated GLB asset.
+- Glossy, semi-transparent jelly PBR material.
+- Large eyes, touch-following pupils, and seven reusable body morph targets.
+- Elastic press, idle pulse, horizontal menu stretch, wobble, and recovery.
+- Draggable floating overlay with a separate menu layer.
+- Menu shortcuts: ChatGPT, volume panel, Wi-Fi, Bluetooth, alarms, music, display settings, and flashlight.
+- Canvas fallback if Filament or the GLB asset cannot be loaded.
+- No AI API key, camera capture, microphone, or screen-reading.
 
 ## Build
-Push to `main` or run the **Build Koa APK** workflow manually in GitHub Actions. The debug APK is uploaded as the artifact `koa-floating-companion-debug`.
+
+Push to `feat/koa-jelly-interaction` or `main`, or run the **Build Koa APK** workflow manually in GitHub Actions. The debug APK is uploaded as `koa-floating-companion-debug`.
+
+The workflow generates `app/src/main/assets/models/koa.glb` from `tools/blender/create_koa_model.py` before packaging. The current APK targets ARM64 devices, including OPPO A60.
+
+Build toolchain: AGP 9.1.1, Gradle 9.3.1, Kotlin 2.4.21, compileSdk 37, targetSdk 35, minSdk 26, Java 17.
 
 ## Android permissions
+
 Allow **Display over other apps** for Koa. Android 13+ may also ask for notification permission. Some device manufacturers restrict background/overlay behavior; enable autostart/background activity for Koa if needed.
 
-## Limitations
-The mascot is a shortcut only. It does not read or send messages to ChatGPT and does not share ChatGPT conversation history or memory.
+## Verification and limitations
+
+GitHub Actions verifies GLB generation, Kotlin unit tests, debug APK compilation, and artifact upload. The 3D model contains the initial morph controls for press, jump, horizontal stretch, wobble, recovery, and idle pulse.
+
+The approximately 100-clip animation library is a later milestone. Actual transparency, visual scale, camera-cutout clearance, GPU performance, and OEM TextureView behavior still require installation and testing on the OPPO A60.
+
+The mascot is a shortcut/control companion only. It does not read or send messages to ChatGPT or share ChatGPT conversation history.
 
 Package: `com.koa.floating`
-
-
-## 3D jelly renderer milestone
-
-Build toolchain: AGP 9.1.1, Gradle 9.3.1, Kotlin 2.4.21, compileSdk 37, targetSdk 35, minSdk 26.
-
-The floating overlay now has a Filament-backed GLB renderer path. GitHub Actions installs Blender and generates the single Koa GLB asset from tools/blender/create_koa_model.py before packaging the APK.
-
-- One round blue-violet jelly model with large eyes and facial details.
-- Semi-transparent PBR body material with a glossy coat and transmission.
-- GLB morph targets: PressSquash, JumpStretch, WideStretch, WobbleLeft, WobbleRight, Recover, and IdlePulse.
-- The renderer uses Filament 1.81.0 and a transparent TextureView. Canvas remains as a fallback if native rendering or the model asset cannot load.
-- Touch, drag, menu actions, and screen-bound clamping remain owned by the existing overlay service.
-
-**Verification note:** CI can verify GLB generation, Kotlin compilation, unit tests, and APK packaging. Transparent composition, actual mascot scale, front-camera clearance, thermal behavior, and OEM TextureView behavior still require installation and testing on the OPPO A60.
