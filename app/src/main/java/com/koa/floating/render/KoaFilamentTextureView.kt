@@ -6,6 +6,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
 import com.google.android.filament.Filament
+import com.google.android.filament.IndirectLight
 import com.google.android.filament.android.UiHelper
 import com.google.android.filament.utils.ModelViewer
 import java.nio.ByteBuffer
@@ -21,6 +22,7 @@ class KoaFilamentTextureView @JvmOverloads constructor(
 ) : TextureView(context, attrs), Choreographer.FrameCallback {
 
     private var modelViewer: ModelViewer? = null
+    private var ambientLight: IndirectLight? = null
     private var framePosted = false
     private var morphEntityInstance: Int = 0
     private var morphTargetNames: Array<String> = emptyArray()
@@ -40,6 +42,13 @@ class KoaFilamentTextureView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         stopFrames()
+        modelViewer?.let { viewer ->
+            ambientLight?.let { light ->
+                viewer.scene.indirectLight = null
+                viewer.engine.destroyIndirectLight(light)
+            }
+        }
+        ambientLight = null
         // ModelViewer registers its own detach listener and destroys all Filament
         // resources after this view leaves the window.
         modelViewer = null
@@ -68,6 +77,11 @@ class KoaFilamentTextureView @JvmOverloads constructor(
             check(viewer.asset != null) { "Koa GLB could not be loaded" }
             viewer.transformToUnitCube()
             viewer.cameraFocalLength = 20f
+            ambientLight = IndirectLight.Builder()
+                .irradiance(1, floatArrayOf(0.55f, 0.55f, 0.72f))
+                .intensity(24_000f)
+                .build(viewer.engine)
+            viewer.scene.indirectLight = ambientLight
             val asset = viewer.asset
             if (asset != null) {
                 for (entity in asset.entities) {
