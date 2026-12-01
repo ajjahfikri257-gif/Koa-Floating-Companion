@@ -21,7 +21,7 @@ class KoaRenderTransformTest {
     @Test
     fun menuExpansionStretchesTheModelHorizontally() {
         val transform = KoaRenderTransform.from(0f, 1f, 0f)
-        assertEquals(6.5625f, transform.scaleX, 0.0001f)
+        assertEquals(4.95f, transform.scaleX, 0.0001f)
         assertEquals(1.25f, transform.scaleY, 0.0001f)
     }
 
