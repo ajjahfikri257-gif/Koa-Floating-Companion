@@ -371,7 +371,10 @@ private class KoaSlimeView(
         if (f > 0.35f) drawMenu(canvas, w, top, f)
 
         if (filamentReady) {
-            val transform = KoaRenderTransform.from(if (pressed) 1f else 0f, f)
+            val pressProgress = if (pressed) 1f else 0f
+            val idlePulse = ((sin(phase.toDouble() * 2).toFloat() + 1f) * 0.5f)
+            filamentView.setDeformation(pressProgress, f, releaseBounce, idlePulse)
+            val transform = KoaRenderTransform.from(pressProgress, f)
             filamentView.scaleX = transform.scaleX * (1f + sin(phase.toDouble()).toFloat() * 0.012f + releaseBounce * 0.04f)
             filamentView.scaleY = transform.scaleY * (1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f)
         }
