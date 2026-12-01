@@ -29,6 +29,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import com.koa.floating.render.KoaFilamentTextureView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -72,7 +74,7 @@ class MascotOverlayService : Service() {
     private fun showMascot() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val overlayParams = WindowManager.LayoutParams(
-            dp(72), dp(78),
+            dp(72), dp(92),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -219,7 +221,7 @@ private class KoaSlimeView(
     private val onWidthChanged: (Int) -> Unit,
     private val onDrag: (Float, Float) -> Unit,
     private val onAction: (MenuAction) -> Unit
-) : View(context) {
+) : FrameLayout(context) {
     enum class MenuAction { CHATGPT, VOLUME, WIFI, BLUETOOTH, ALARM, MUSIC, BRIGHTNESS, FLASHLIGHT }
 
     private val density = resources.displayMetrics.density
@@ -259,6 +261,8 @@ private class KoaSlimeView(
     private var gazeX = 0f
     private var gazeY = 0f
     private var widthDp = 72
+    private var filamentReady = false
+    private lateinit var filamentView: KoaFilamentTextureView
     private val menuWidthDp = minOf(420f, resources.displayMetrics.widthPixels / density - 16f).coerceAtLeast(280f)
     private var morphAnimator: ValueAnimator? = null
 
@@ -272,7 +276,19 @@ private class KoaSlimeView(
     }
 
     init {
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        setWillNotDraw(false)
+        filamentView = KoaFilamentTextureView(context) { ready ->
+            filamentReady = ready
+            invalidate()
+        }
+        filamentView.translationY = 6f * density
+        addView(
+            filamentView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
         isClickable = true
         contentDescription = "Koa, slime jelly biru ungu. Ketuk untuk membuka menu."
         idleAnimator.start()
@@ -285,81 +301,80 @@ private class KoaSlimeView(
         if (w <= 0f || h <= 0f) return
 
         val f = expandedFraction
-        val bodyWidth = lerp(64f, w - 8f * density, f).coerceAtLeast(1f)
-        val bodyHeight = 64f * density
-        val left = (w - bodyWidth) / 2f
-        val top = 7f * density + sin(phase.toDouble()).toFloat() * 1.1f * density
-        val right = left + bodyWidth
-        val bottom = top + bodyHeight
-        val corner = 32f * density
-        val rect = RectF(left, top, right, bottom)
-        val squashY = if (pressed) 0.91f else 1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f
-        val stretchX = if (pressed) 1.045f else 1f + releaseBounce * 0.04f
+        val top = 19f * density + sin(phase.toDouble()).toFloat() * 1.1f * density
+        if (!filamentReady) {
+            // Canvas fallback remains available if the device cannot initialize Filament.
+            val bodyWidth = lerp(64f, w - 8f * density, f).coerceAtLeast(1f)
+            val bodyHeight = 64f * density
+            val left = (w - bodyWidth) / 2f
+            val right = left + bodyWidth
+            val bottom = top + bodyHeight
+            val corner = 32f * density
+            val rect = RectF(left, top, right, bottom)
+            val squashY = if (pressed) 0.91f else 1f + sin(phase.toDouble() * 2).toFloat() * 0.018f - releaseBounce * 0.08f
+            val stretchX = if (pressed) 1.045f else 1f + releaseBounce * 0.04f
 
-        canvas.save()
-        canvas.scale(stretchX, squashY, w / 2f, (top + bottom) / 2f)
-
-        val silhouette = Path().apply {
-            fillType = Path.FillType.EVEN_ODD
-            addRoundRect(rect, corner, corner, Path.Direction.CW)
-            // A transparent camera opening remains visible in both the ball and menu states.
-            addCircle(w / 2f, 7f * density, 9.5f * density, Path.Direction.CW)
-        }
-
-        body.shader = LinearGradient(
-            left, top, right, bottom,
-            intArrayOf(
-                0xE9A6B7FF.toInt(),
-                0xE98278E8.toInt(),
-                0xE95A9DEB.toInt()
-            ),
-            floatArrayOf(0f, 0.52f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        body.setShadowLayer(9f * density, 0f, 3f * density, 0x660B0925)
-        canvas.drawPath(silhouette, body)
-        body.clearShadowLayer()
-        body.shader = null
-
-        rim.color = 0x99FFFFFF.toInt()
-        canvas.drawPath(silhouette, rim)
-
-        // Soft glossy reflection and a subtle inner glow create a translucent jelly finish.
-        shine.shader = LinearGradient(
-            0f, top, 0f, top + 35f * density,
-            0x88FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP
-        )
-        canvas.drawOval(
-            RectF(left + 14f * density, top + 3f * density, right - 14f * density, top + 31f * density),
-            shine
-        )
-        shine.shader = null
-
-        if (f < 0.9f) {
-            val faceCenter = lerp(w / 2f, left + 43f * density, f)
-            val eyeY = top + 39f * density
-            val eyeGap = lerp(11f * density, 10f * density, f)
-            val eyeRadius = lerp(8.2f * density, 7.5f * density, f)
-            for (direction in listOf(-1f, 1f)) {
-                val ex = faceCenter + direction * eyeGap
-                canvas.drawCircle(ex, eyeY, eyeRadius, eyeWhite)
-                canvas.drawCircle(
-                    ex + gazeX * 2.1f * density,
-                    eyeY + gazeY * 1.8f * density,
-                    eyeRadius * 0.48f,
-                    pupil
-                )
-                canvas.drawCircle(ex - 1.8f * density, eyeY - 2.4f * density, 1.5f * density, eyeWhite)
+            canvas.save()
+            canvas.scale(stretchX, squashY, w / 2f, (top + bottom) / 2f)
+            val silhouette = Path().apply {
+                fillType = Path.FillType.EVEN_ODD
+                addRoundRect(rect, corner, corner, Path.Direction.CW)
+                addCircle(w / 2f, 7f * density, 9.5f * density, Path.Direction.CW)
             }
-            val smile = Path().apply {
-                moveTo(faceCenter - 4.5f * density, eyeY + 10f * density)
-                quadTo(faceCenter, eyeY + 15f * density, faceCenter + 4.5f * density, eyeY + 10f * density)
+            body.shader = LinearGradient(
+                left, top, right, bottom,
+                intArrayOf(0xE9A6B7FF.toInt(), 0xE98278E8.toInt(), 0xE95A9DEB.toInt()),
+                floatArrayOf(0f, 0.52f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            body.setShadowLayer(9f * density, 0f, 3f * density, 0x660B0925)
+            canvas.drawPath(silhouette, body)
+            body.clearShadowLayer()
+            body.shader = null
+            rim.color = 0x99FFFFFF.toInt()
+            canvas.drawPath(silhouette, rim)
+            shine.shader = LinearGradient(
+                0f, top, 0f, top + 35f * density,
+                0x88FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP
+            )
+            canvas.drawOval(
+                RectF(left + 14f * density, top + 3f * density, right - 14f * density, top + 31f * density),
+                shine
+            )
+            shine.shader = null
+
+            if (f < 0.9f) {
+                val faceCenter = lerp(w / 2f, left + 43f * density, f)
+                val eyeY = top + 39f * density
+                val eyeGap = lerp(11f * density, 10f * density, f)
+                val eyeRadius = lerp(8.2f * density, 7.5f * density, f)
+                for (direction in listOf(-1f, 1f)) {
+                    val ex = faceCenter + direction * eyeGap
+                    canvas.drawCircle(ex, eyeY, eyeRadius, eyeWhite)
+                    canvas.drawCircle(
+                        ex + gazeX * 2.1f * density,
+                        eyeY + gazeY * 1.8f * density,
+                        eyeRadius * 0.48f,
+                        pupil
+                    )
+                    canvas.drawCircle(ex - 1.8f * density, eyeY - 2.4f * density, 1.5f * density, eyeWhite)
+                }
+                val smile = Path().apply {
+                    moveTo(faceCenter - 4.5f * density, eyeY + 10f * density)
+                    quadTo(faceCenter, eyeY + 15f * density, faceCenter + 4.5f * density, eyeY + 10f * density)
+                }
+                canvas.drawPath(smile, mouth)
             }
-            canvas.drawPath(smile, mouth)
+            canvas.restore()
         }
 
         if (f > 0.35f) drawMenu(canvas, w, top, f)
-        canvas.restore()
+
+        if (filamentReady) {
+            val transform = KoaRenderTransform.from(if (pressed) 1f else 0f, f)
+            filamentView.scaleX = transform.scaleX
+            filamentView.scaleY = transform.scaleY
+        }
     }
 
     private fun drawMenu(canvas: Canvas, w: Float, top: Float, fraction: Float) {
