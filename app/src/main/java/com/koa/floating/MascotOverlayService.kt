@@ -1,5 +1,7 @@
 package com.koa.floating
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
@@ -171,7 +173,8 @@ private class KoaSlimeView(
     enum class MenuAction { CHATGPT, VOLUME, WIFI, BLUETOOTH, ALARM }
 
     private val density = resources.displayMetrics.density
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val gestureClassifier = KoaGestureClassifier(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
+    private val interactionState = KoaInteractionState()
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -201,11 +204,6 @@ private class KoaSlimeView(
     private var phase = 0f
     private var expandedFraction = 0f
     private var pressed = false
-    private var dragging = false
-    private var downX = 0f
-    private var downY = 0f
-    private var lastX = 0f
-    private var lastY = 0f
     private var gazeX = 0f
     private var gazeY = 0f
     private var widthDp = 72
@@ -341,45 +339,37 @@ private class KoaSlimeView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = event.x
-                downY = event.y
-                lastX = event.rawX
-                lastY = event.rawY
-                dragging = false
+                gestureClassifier.onDown(event.rawX, event.rawY)
                 pressed = true
+                interactionState.onPress(true)
                 updateGaze(event.x, event.y)
                 invalidate()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                val totalX = event.x - downX
-                val totalY = event.y - downY
-                if (!dragging && (abs(totalX) > touchSlop || abs(totalY) > touchSlop)) dragging = true
-                if (dragging) {
-                    val dx = event.rawX - lastX
-                    val dy = event.rawY - lastY
-                    onDrag(dx, dy)
-                    lastX = event.rawX
-                    lastY = event.rawY
-                } else {
-                    updateGaze(event.x, event.y)
+                when (val gesture = gestureClassifier.onMove(event.rawX, event.rawY)) {
+                    is Gesture.Drag -> {
+                        interactionState.onPress(false)
+                        onDrag(gesture.deltaX, gesture.deltaY)
+                    }
+                    else -> updateGaze(event.x, event.y)
                 }
                 invalidate()
                 return true
             }
             MotionEvent.ACTION_UP -> {
                 pressed = false
-                if (!dragging) {
-                    if (expandedFraction < 0.5f) {
-                        animateExpanded(true)
-                    } else {
-                        val action = hitMenuAction(event.x, event.y)
-                        if (action != null) {
+                interactionState.onPress(false)
+                val gesture = gestureClassifier.onUp(event.rawX, event.rawY)
+                if (gesture == Gesture.Tap) {
+                    when (interactionState.mode) {
+                        KoaMode.SPHERE_IDLE -> animateExpanded(true)
+                        KoaMode.MENU_OPEN -> {
+                            val action = hitMenuAction(event.x, event.y)
                             animateExpanded(false)
-                            onAction(action)
-                        } else {
-                            animateExpanded(false)
+                            if (action != null) onAction(action)
                         }
+                        else -> Unit
                     }
                 }
                 performClick()
@@ -388,7 +378,8 @@ private class KoaSlimeView(
             }
             MotionEvent.ACTION_CANCEL -> {
                 pressed = false
-                dragging = false
+                gestureClassifier.onUp(event.rawX, event.rawY)
+                interactionState.onPress(false)
                 invalidate()
                 return true
             }
@@ -421,8 +412,11 @@ private class KoaSlimeView(
     }
 
     private fun animateExpanded(expand: Boolean) {
-        morphAnimator?.cancel()
         val target = if (expand) 1f else 0f
+        if (expand && interactionState.mode != KoaMode.SPHERE_IDLE) return
+        if (!expand && interactionState.mode != KoaMode.MENU_OPEN) return
+        interactionState.onTap()
+        morphAnimator?.cancel()
         morphAnimator = ValueAnimator.ofFloat(expandedFraction, target).apply {
             duration = if (expand) 460L else 360L
             interpolator = DecelerateInterpolator()
@@ -433,6 +427,11 @@ private class KoaSlimeView(
                 requestLayout()
                 invalidate()
             }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    interactionState.onTransitionFinished()
+                }
+            })
             start()
         }
     }
