@@ -282,7 +282,7 @@ private class KoaSlimeView(
             filamentReady = ready
             invalidate()
         }
-        filamentView.translationY = 6f * density
+        filamentView.translationY = 9f * density
         addView(
             filamentView,
             FrameLayout.LayoutParams(
